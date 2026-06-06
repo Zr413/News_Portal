@@ -31,7 +31,8 @@ EMAIL = os.getenv("EMAIL")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+# В разработке разрешаем все хосты; в продакшене указать конкретный домен
+ALLOWED_HOSTS = ['*']
 
 # Application definition
 
@@ -44,6 +45,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'news.apps.NewsConfig',
+    # Приложение чата в реальном времени (WebSocket через Django Channels)
+    'chat.apps.ChatConfig',
     'django.contrib.sites',
     'django.contrib.flatpages',
     'fpages',
@@ -56,6 +59,8 @@ INSTALLED_APPS = [
     'celery',
     'drf_yasg',
     'rest_framework',
+    # Django Channels — поддержка WebSocket и асинхронных соединений
+    'channels',
 ]
 
 SITE_ID = 1
@@ -64,17 +69,18 @@ SITE_ID = 1
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    # LocaleMiddleware должен идти после SessionMiddleware для корректной смены языка
+    'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Middleware для allauth (обязателен в новых версиях django-allauth)
+    'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.contrib.flatpages.middleware.FlatpageFallbackMiddleware',
-    'django.middleware.locale.LocaleMiddleware',
+    # Наш middleware для смены часового пояса из сессии
     'news.middlewares.TimezoneMiddleware',
-    # 'django.middleware.cache.UpdateCacheMiddleware',
-    # 'django.middleware.common.CommonMiddleware',
-    # 'django.middleware.cache.FetchFromCacheMiddleware',
 ]
 
 ROOT_URLCONF = 'News_Portal.urls'
@@ -96,27 +102,51 @@ TEMPLATES = [
     },
 ]
 
+# Для стандартных HTTP-запросов используем WSGI
 WSGI_APPLICATION = 'News_Portal.wsgi.application'
+
+# Для WebSocket-соединений используем ASGI через Django Channels
+ASGI_APPLICATION = 'News_Portal.asgi.application'
+
+# Слой каналов — in-memory (для разработки без Redis)
+# В продакшене замените на: channels_redis.core.RedisChannelLayer
+CHANNEL_LAYERS = {
+    'default': {
+        # InMemoryChannelLayer хранит сообщения в памяти процесса
+        # Достаточно для одного сервера, но не работает при масштабировании
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    },
+}
 
 # Database
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.sqlite3',
-#         'NAME': BASE_DIR / 'db.sqlite3',
-#     }
-# }
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv("PG_NAME_BD"),
-        'USER': os.getenv("PG_USER"),
-        'PASSWORD': os.getenv("PG_PASS"),
-        'HOST': 'localhost',
-        'PORT': '5432',
-    },
-}
+# Настройка базы данных
+# В продакшене использовать PostgreSQL (раскомментировать блок ниже)
+# Для разработки без PostgreSQL используем SQLite
+import os as _os
+_pg_name = _os.getenv("PG_NAME_BD")
+
+if _pg_name and _pg_name != 'news_portal':
+    # PostgreSQL — для продакшена или если явно задан в .env
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _os.getenv("PG_NAME_BD"),
+            'USER': _os.getenv("PG_USER"),
+            'PASSWORD': _os.getenv("PG_PASS"),
+            'HOST': 'localhost',
+            'PORT': '5432',
+        },
+    }
+else:
+    # SQLite — для локальной разработки (не требует отдельного сервера БД)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/4.1/ref/settings/#auth-password-validators
@@ -170,7 +200,9 @@ STATICFILES_DIRS = [
     BASE_DIR / "static"
 ]
 
+# Пакет Bootstrap для django-crispy-forms (стилизация форм)
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
+CRISPY_ALLOWED_TEMPLATE_PACKS = 'bootstrap4'
 LOGIN_REDIRECT_URL = "/"
 
 AUTHENTICATION_BACKENDS = [
@@ -178,10 +210,14 @@ AUTHENTICATION_BACKENDS = [
     'allauth.account.auth_backends.AuthenticationBackend',
 ]
 
-ACCOUNT_EMAIL_REQUIRED = True
+# Настройки django-allauth — аутентификация по email
+# Вход только по email (без имени пользователя)
+ACCOUNT_LOGIN_METHODS = {'email'}
+# Поля при регистрации: email и пароль (двойной ввод для проверки)
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*', 'password2*']
+# Email должен быть уникальным
 ACCOUNT_UNIQUE_EMAIL = True
-ACCOUNT_USERNAME_REQUIRED = False
-ACCOUNT_AUTHENTICATION_METHOD = 'email'
+# Верификация email отключена (для разработки)
 ACCOUNT_EMAIL_VERIFICATION = 'none'
 
 ACCOUNT_FORMS = {"signup": "accounts.forms.CustomSignupForm"}
@@ -222,11 +258,17 @@ APSCHEDULER_RUN_NOW_TIMEOUT = 25
 # EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # Настройки celery и redis
-CELERY_BROKER_URL = 'redis://127.0.0.1:6379'
-CELERY_RESULT_BACKEND = 'redis://127.0.0.1:6379'
-SELERY_ACCEPT_CONTENT = ['application/json']
+# В продакшене: redis://127.0.0.1:6379
+# В разработке можно использовать memory:// (без Redis)
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'memory://')
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'cache+memory://')
+CELERY_ACCEPT_CONTENT = ['application/json']
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TASK_SERIALIZER = 'json'
+# В режиме разработки без Redis задачи выполняются синхронно
+CELERY_TASK_ALWAYS_EAGER = DEBUG
+# Не поднимать исключения при сбое задачи в eager-режиме
+CELERY_TASK_EAGER_PROPAGATES = False
 
 # настройки кеширования
 CACHES = {

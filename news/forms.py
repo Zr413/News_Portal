@@ -1,7 +1,8 @@
+# Формы для создания и редактирования новостей и комментариев
 from django import forms
 from django.forms.utils import ErrorList
 
-from .models import News
+from .models import News, Comment
 from django.core.exceptions import ValidationError
 
 
@@ -64,3 +65,29 @@ class NewsForm(forms.ModelForm):
                 "Статья не должна начинаться со строчной буквы"
             )
         return article
+
+
+class CommentForm(forms.ModelForm):
+    """Форма добавления комментария к новости."""
+    class Meta:
+        model = Comment
+        # Пользователь вводит только текст; news и user добавляются во view
+        fields = ['text']
+        widgets = {
+            # Поле для ввода текста с подсказкой и ограничением по строкам
+            'text': forms.Textarea(attrs={
+                'rows': 3,
+                'placeholder': 'Напишите ваш комментарий...',
+                'class': 'form-control',
+            })
+        }
+        labels = {
+            'text': 'Комментарий',
+        }
+
+    def clean_text(self):
+        """Проверка: текст комментария не должен быть слишком коротким."""
+        text = self.cleaned_data.get('text', '').strip()
+        if len(text) < 2:
+            raise ValidationError('Комментарий слишком короткий.')
+        return text

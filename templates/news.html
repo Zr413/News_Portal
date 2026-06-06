@@ -4,72 +4,138 @@
 {% load custom_filters %}
 {% load custom_tags %}
 
-{% block title %}
-    {% trans 'News' %}
-{% endblock title %}
+{% block title %}{% trans 'News' %} — News Portal{% endblock %}
 
 {% block content %}
-    <h1>{% trans 'News for today' %}</h1>
+<div class="news-list-container">
 
-    <!-- <h3>{{ time_now|date:'d M Y l' }}</h3> -->
-    <br>
-    <h3>{% current_time '%d.%m.%Y %A' %}</h3>
-    <h3> {{ next_sale|default_if_none:"We follow the news!" }} </h3>
+    <!-- Заголовок раздела с текущей датой -->
+    <h1 class="section-title">{% trans 'News for today' %}</h1>
+    <h5 class="text-muted mb-3">
+        {% current_time '%d.%m.%Y %A' %}
+    </h5>
 
-    <hr>
+    <!-- Панель фильтрации -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <strong>🔍 Фильтр</strong>
+        </div>
+        <div class="card-body py-2">
+            <form method="GET">
+                <div class="row">
+                    {% for field in filterset.form %}
+                    <div class="col-md-4 mb-2">
+                        <label class="small text-muted mb-1">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm mr-2">Применить</button>
+                        <a href="{% url 'news_list' %}" class="btn btn-secondary btn-sm">Сбросить</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Список новостей -->
     {% if articleviews %}
-        <ul class="list-group">
+        <div class="news-items">
             {% for news in articleviews %}
-                <li class="list-group-item">
-                    <article class="media content-section">
-                        <div class="media-body">
-                            <div class="article-metadata">
-                                <small class="text-muted">{{ news.time|date:'d.m.Y H:i' }}</small>
-                                <small class="text-muted">({% trans 'author' %}: {{ news.author.full_name }})</small><br>
-                                <p>{% for cat in news.new_cat.all %}
-                                    <small class="fw-bold">{% trans 'category' %}: <a
-                                            href="{% url 'categori_list' cat.id %}">{{ cat.title }}</a></small>
-                                {% endfor %}</p>
-                                <p class="article-title"><a href="{% url 'news-details' news.pk %}">{{ news.title }}</a>
-                                </p>
-                                <p class="article-content">{{ news.article|truncatechars:200|censor }}</p>
-                            </div>
-                        </div>
-                    </article>
-                </li>
+            <div class="list-group-item news-card mb-3">
+                <!-- Тип контента: новость или статья -->
+                <span class="badge {% if news.article_or_news == 'NW' %}badge-info{% else %}badge-warning{% endif %} mb-1">
+                    {% if news.article_or_news == 'NW' %}📰 Новость{% else %}📝 Статья{% endif %}
+                </span>
+
+                <!-- Метаданные: дата, автор, категории -->
+                <div class="article-metadata">
+                    <small class="text-muted">
+                        📅 {{ news.time|date:'d.m.Y H:i' }}
+                        &nbsp;|&nbsp;
+                        ✍️ {{ news.author.full_name }}
+                    </small>
+                    <div class="mt-1">
+                        {% for cat in news.new_cat.all %}
+                        <a href="{% url 'categori_list' cat.id %}"
+                           class="badge badge-secondary mr-1">
+                            {{ cat.title }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Заголовок новости — ссылка на полный текст -->
+                <h5 class="mt-2 mb-1">
+                    <a href="{% url 'news-details' news.pk %}">{{ news.title }}</a>
+                </h5>
+
+                <!-- Превью текста с цензурой запрещённых слов -->
+                <p class="article-content text-muted mb-2">
+                    {{ news.article|truncatechars:200|censor }}
+                </p>
+
+                <!-- Рейтинг и ссылка "Читать далее" -->
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-muted">
+                        ⭐ Рейтинг: {{ news.rating }}
+                    </small>
+                    <a href="{% url 'news-details' news.pk %}"
+                       class="btn btn-sm btn-outline-primary">
+                        Читать далее →
+                    </a>
+                </div>
+            </div>
             {% endfor %}
+        </div>
 
-            </table>
-        </ul>
+        <!-- =============================================
+             ПАГИНАЦИЯ — навигация по страницам
+             ============================================= -->
+        <nav aria-label="Навигация по страницам" class="mt-4">
+            <ul class="pagination justify-content-center">
+                <!-- Кнопка "Первая страница" -->
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=1 %}">« Первая</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=page_obj.previous_page_number %}">
+                        {{ page_obj.previous_page_number }}
+                    </a>
+                </li>
+                {% endif %}
+
+                <!-- Текущая страница -->
+                <li class="page-item active">
+                    <span class="page-link">{{ page_obj.number }}</span>
+                </li>
+
+                <!-- Следующие страницы -->
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=page_obj.next_page_number %}">
+                        {{ page_obj.next_page_number }}
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=paginator.num_pages %}">Последняя »</a>
+                </li>
+                {% endif %}
+            </ul>
+
+            <!-- Информация о текущем положении -->
+            <p class="text-center text-muted small">
+                Страница {{ page_obj.number }} из {{ paginator.num_pages }}
+            </p>
+        </nav>
+
     {% else %}
-        <h2>{% trans 'No news!' %}</h2>
-    {% endif %}
-    {% if page_obj.has_previous %}
-        <a href="?{% url_replace page=1 %}">1</a>
-        {% if page_obj.previous_page_number != 1 %}
-            ...
-            <a href="?{% url_replace page=page_obj.previous_page_number %}">{{ page_obj.previous_page_number }}</a>
-        {% endif %}
+        <div class="alert alert-info">
+            <strong>{% trans 'No news!' %}</strong>
+            Новостей пока нет. Возможно, стоит изменить параметры фильтра.
+        </div>
     {% endif %}
 
-    {# Информация о текущей странице #}
-    {{ page_obj.number }}
-
-    {# Информация о следующих страницах #}
-    {% if page_obj.has_next %}
-        <a href="?{% url_replace page=page_obj.next_page_number %}">{{ page_obj.next_page_number }}</a>
-        {% if paginator.num_pages != page_obj.next_page_number %}
-            ...
-            <a href="?{% url_replace page=page_obj.paginator.num_pages %}">{{ page_obj.paginator.num_pages }}</a>
-        {% endif %}
-    {% endif %}
-
+</div>
 {% endblock content %}
-
-
-
-
-
-
-
-

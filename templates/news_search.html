@@ -1,56 +1,83 @@
 {% extends 'flatpages/default.html' %}
 {% load i18n %}
 {% load custom_filters %}
-<!-- Подключаем новый файл с нашим тегом -->
+{% load custom_tags %}
 
-{% load custom_tags %}!
+{% block title %}{% trans 'Search' %} — News Portal{% endblock %}
 
 {% block content %}
-    <br>
-    {##}
-    <form action="" method="get">
-        {{ filterset.form.as_p }}
-        <input type="submit" value="{% trans 'Find' %}">
-    </form>
+<div class="search-container">
+    <h2 class="section-title">🔍 {% trans 'Search' %}</h2>
 
-    <h1>{% trans 'Search results' %}</h1>
+    <!-- Форма поиска с фильтрами -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form action="" method="GET">
+                {{ filterset.form.as_p }}
+                <button type="submit" class="btn btn-primary">{% trans 'Find' %}</button>
+                <a href="{% url 'news_search' %}" class="btn btn-secondary ml-2">Сбросить</a>
+            </form>
+        </div>
+    </div>
+
+    <h4>{% trans 'Search results' %}</h4>
+
     {% if articlesearch %}
-        <table>
+        <div class="search-results">
             {% for art in articlesearch %}
-                <article>
-                    <div>
-                        <h6>{{ art.time|date:'d.m.Y H:i' }}</h6>
-                        <h4>{{ art.title }}</h4>
-                    </div>
-                    <form action={{ art.get_absolute_url }}>
-                        <input type="submit" value="{% trans 'Read more' %}">
-                    </form>
-                    <hr>
-                </article>
+            <div class="list-group-item news-card mb-3">
+                <small class="text-muted">📅 {{ art.time|date:'d.m.Y H:i' }}</small>
+                <h5 class="mt-1 mb-1">
+                    <a href="{{ art.get_absolute_url }}">{{ art.title }}</a>
+                </h5>
+                <p class="text-muted mb-2">{{ art.article|truncatechars:150|censor }}</p>
+                <a href="{{ art.get_absolute_url }}" class="btn btn-sm btn-outline-primary">
+                    {% trans 'Read more' %} →
+                </a>
+            </div>
             {% empty %}
-                <p>{% trans 'No publications found for your query' %}<br>{% trans 'Try again with a different wording' %}</p>
+            <div class="alert alert-warning">
+                {% trans 'No publications found for your query' %}<br>
+                <small>{% trans 'Try again with a different wording' %}</small>
+            </div>
             {% endfor %}
-        </table>
-    {% endif %}
+        </div>
 
-    {% if page_obj.has_previous %}
-        <a href="?{% url_replace page=1 %}">1</a>
-        {% if page_obj.previous_page_number != 1 %}
-            ...
-            <a href="?{% url_replace page=page_obj.previous_page_number %}">{{ page_obj.previous_page_number }}</a>
+        <!-- Пагинация результатов поиска -->
+        {% if page_obj %}
+        <nav class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=1 %}">« Первая</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=page_obj.previous_page_number %}">
+                        {{ page_obj.previous_page_number }}
+                    </a>
+                </li>
+                {% endif %}
+                <li class="page-item active">
+                    <span class="page-link">{{ page_obj.number }}</span>
+                </li>
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=page_obj.next_page_number %}">
+                        {{ page_obj.next_page_number }}
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?{% url_replace page=paginator.num_pages %}">Последняя »</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
         {% endif %}
+
+    {% else %}
+        <div class="alert alert-info">
+            Введите запрос для поиска новостей и статей.
+        </div>
     {% endif %}
-
-    {# Информация о текущей странице #}
-    {{ page_obj.number }}
-
-    {# Информация о следующих страницах #}
-    {% if page_obj.has_next %}
-        <a href="?{% url_replace page=page_obj.next_page_number %}">{{ page_obj.next_page_number }}</a>
-        {% if paginator.num_pages != page_obj.next_page_number %}
-            ...
-            <a href="?{% url_replace page=page_obj.paginator.num_pages %}">{{ page_obj.paginator.num_pages }}</a>
-        {% endif %}
-    {% endif %}
-
+</div>
 {% endblock content %}

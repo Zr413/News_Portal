@@ -1,53 +1,56 @@
 {% extends 'flatpages/default.html' %}
 {% load i18n %}
-{% load custom_filters %}!
-<!-- Подключаем новый файл с нашим тегом -->
-
+{% load custom_filters %}
 {% load custom_tags %}
-<!-- Название у нас будет Product -->
-{% block title %}
-    {% trans 'News' %}
-{% endblock title %}
 
-<!-- В контенте на странице мы выводим сам товар, идентификатор которого был передан в url -->
+{% block title %}{{ new_cat.title }} — News Portal{% endblock %}
+
 {% block content %}
+<div class="category-container">
+
+    <!-- Заголовок категории и кнопка подписки -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="section-title mb-0">
+            🗂 {% trans 'category' %}: {{ new_cat.title }}
+        </h2>
         {% if is_not_subscriber %}
-            <p class="text-capitalize"><a href="{% url 'subscribe' new_cat.id %}" class="btn-secondary btn-sm">{% trans 'Subscribe' %}</a></p>
+        <a href="{% url 'subscribe' new_cat.id %}" class="btn btn-success btn-sm">
+            🔔 {% trans 'Subscribe' %}
+        </a>
+        {% else %}
+        <span class="badge badge-success">✓ Вы подписаны</span>
         {% endif %}
+    </div>
+
     <hr>
-    <ul class="list-group list-group-flush">
+
+    <!-- Список новостей категории -->
+    {% if categori_news_list %}
+    <div class="news-items">
         {% for category in categori_news_list %}
-            <li class="list-group-item">
-                <article class="media content-section">
-                    <div class="media-body">
-                        <div class="article-metadata">
-                            <small class="text-muted">{{ category.time|date:'d.m.Y H:i' }}</small>
-                            <small class="text-muted">({% trans 'author' %}: {{ category.author.full_name }})</small>
-                            <p>{% for cat in category.new_cat.all %}
-                                <small class="fw-bold">{% trans 'category' %}: <a
-                                        href="{% url 'categori_list' cat.id %}">{{ new_cat }}</a></small>
-                            {% endfor %}</p>
-                            <a href="{% url 'news-details' category.pk %}">{{ category.title }}</a>
-                            <p>{{ category.article|truncatechars:200 }}</p>
-
-                        </div>
-                    </div>
-                </article>
-            </li>
+        <div class="list-group-item news-card mb-3">
+            <div class="article-metadata">
+                <small class="text-muted">
+                    📅 {{ category.time|date:'d.m.Y H:i' }}
+                    &nbsp;|&nbsp;
+                    ✍️ {{ category.author.full_name }}
+                </small>
+            </div>
+            <h5 class="mt-2 mb-1">
+                <a href="{% url 'news-details' category.pk %}">{{ category.title }}</a>
+            </h5>
+            <p class="text-muted mb-2">{{ category.article|truncatechars:200|censor }}</p>
+            <a href="{% url 'news-details' category.pk %}" class="btn btn-sm btn-outline-primary">
+                Читать далее →
+            </a>
+        </div>
         {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info">
+        В категории "{{ new_cat.title }}" пока нет публикаций.
+    </div>
+    {% endif %}
 
-        </table>
-    </ul>
+</div>
 {% endblock content %}
-
-
-{#{% for categori_news in categori_news_list %}#}
-{#<div class="media-body">#}
-{#    <div class="article-metadata">#}
-{#        <small class="text-muted">{{ art_views.time|date:'d.m.Y H:i' }}</small>#}
-{#        <small class="text-muted">автор: {{ categori_news.author.full_name }}</small><br>#}
-{#        <small class="fw-bold">категория:#}
-{#            <p>{% for cat in categori_news.new_cat.all %}#}
-{#                <a href="{% url 'categori_list' cat.id %}">{{ new_cat }}</a>#}
-{#            {% endfor %}</p></small>#}
-{#        <a href="{% url 'news-details' categori_news.id %}">{{ categori_news.title }}</a>#}

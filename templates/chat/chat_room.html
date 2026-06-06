@@ -1,0 +1,231 @@
+{% extends 'flatpages/default.html' %}
+{% load i18n %}
+
+{% block title %}Чат: {{ room.name|title }}{% endblock %}
+
+{% block content %}
+<div class="chat-container">
+
+    <!-- Заголовок комнаты чата -->
+    <div class="chat-header d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="section-title mb-0">
+                <span class="title-icon">💬</span> {{ room.name|title }}
+            </h2>
+            {% if room.description %}
+                <small class="text-muted">{{ room.description }}</small>
+            {% endif %}
+        </div>
+        <a href="{% url 'chat_list' %}" class="btn btn-sm btn-outline-secondary">
+            ← Все комнаты
+        </a>
+    </div>
+
+    <!-- Индикатор подключения WebSocket -->
+    <div id="connection-status" class="alert alert-warning py-1 px-3 small mb-2" style="display:none;">
+        Подключение к чату...
+    </div>
+
+    <!-- Область сообщений чата -->
+    <div id="chat-messages" class="chat-messages-area">
+        <!-- Сообщения подгружаются динамически через WebSocket -->
+        <div class="text-center text-muted py-3" id="loading-msg">
+            <em>Загрузка истории сообщений...</em>
+        </div>
+    </div>
+
+    <!-- Форма отправки сообщения -->
+    {% if user.is_authenticated %}
+    <div class="chat-input-area mt-3">
+        <div class="input-group">
+            <input
+                id="chat-message-input"
+                type="text"
+                class="form-control"
+                placeholder="Введите сообщение... (Enter для отправки)"
+                maxlength="1000"
+                autocomplete="off"
+            />
+            <div class="input-group-append">
+                <button id="chat-message-submit" class="btn btn-primary" type="button">
+                    Отправить
+                </button>
+            </div>
+        </div>
+        <small class="text-muted">
+            Вы вошли как <strong>{{ user.username }}</strong>
+        </small>
+    </div>
+    {% else %}
+    <div class="alert alert-warning mt-3">
+        <a href="{% url 'account_login' %}?next={{ request.path }}">Войдите в систему</a>,
+        чтобы отправлять сообщения в чат.
+    </div>
+    {% endif %}
+</div>
+
+<!-- JavaScript для WebSocket-чата -->
+<script>
+    // Имя комнаты берём из Django-шаблона (передаётся из view)
+    const roomName = '{{ room_name }}';
+    // Имя текущего пользователя для отображения сообщений
+    const currentUser = '{{ user.username }}';
+
+    // Формируем WebSocket URL:
+    // ws:// для обычного соединения, wss:// для защищённого (HTTPS)
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const wsUrl = wsProtocol + window.location.host + '/ws/chat/' + roomName + '/';
+
+    // Создаём WebSocket-соединение
+    const chatSocket = new WebSocket(wsUrl);
+
+    // Ссылки на элементы страницы
+    const messagesArea = document.getElementById('chat-messages');
+    const messageInput = document.getElementById('chat-message-input');
+    const submitBtn = document.getElementById('chat-message-submit');
+    const statusBanner = document.getElementById('connection-status');
+    const loadingMsg = document.getElementById('loading-msg');
+
+    // --- Обработчики событий WebSocket ---
+
+    // Соединение установлено
+    chatSocket.onopen = function() {
+        // Скрываем индикатор подключения
+        statusBanner.style.display = 'none';
+        // Убираем сообщение о загрузке
+        if (loadingMsg) loadingMsg.remove();
+    };
+
+    // Получено сообщение от сервера
+    chatSocket.onmessage = function(e) {
+        const data = JSON.parse(e.data);
+
+        if (data.type === 'history') {
+            // Историческое сообщение — показываем с меткой времени
+            appendMessage(data.username, data.message, data.timestamp, data.username === currentUser);
+        } else if (data.type === 'message') {
+            // Новое сообщение в реальном времени
+            const now = new Date();
+            const timeStr = now.toLocaleString('ru-RU', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+            appendMessage(data.username, data.message, timeStr, data.username === currentUser);
+        } else if (data.type === 'error') {
+            // Ошибка от сервера
+            showError(data.message);
+        }
+    };
+
+    // Соединение закрыто
+    chatSocket.onclose = function() {
+        statusBanner.textContent = '⚠️ Соединение с чатом прервано. Обновите страницу.';
+        statusBanner.className = 'alert alert-danger py-1 px-3 small mb-2';
+        statusBanner.style.display = 'block';
+        if (submitBtn) submitBtn.disabled = true;
+    };
+
+    // Ошибка соединения
+    chatSocket.onerror = function() {
+        statusBanner.textContent = '❌ Ошибка подключения к чату.';
+        statusBanner.className = 'alert alert-danger py-1 px-3 small mb-2';
+        statusBanner.style.display = 'block';
+    };
+
+    // --- Функции ---
+
+    /**
+     * Добавляет сообщение в область чата.
+     * @param {string} username — имя отправителя
+     * @param {string} message  — текст сообщения
+     * @param {string} time     — время отправки
+     * @param {boolean} isMine  — true, если сообщение текущего пользователя
+     */
+    function appendMessage(username, message, time, isMine) {
+        // Убираем индикатор загрузки при появлении первого сообщения
+        const loading = document.getElementById('loading-msg');
+        if (loading) loading.remove();
+
+        // Создаём блок сообщения
+        const msgDiv = document.createElement('div');
+        // Своё сообщение выравниваем вправо, чужое — влево
+        msgDiv.className = 'chat-message ' + (isMine ? 'chat-message-mine' : 'chat-message-other');
+
+        // HTML структура одного сообщения
+        msgDiv.innerHTML = `
+            <div class="chat-bubble">
+                <div class="chat-meta">
+                    <strong class="chat-username">${escapeHtml(username)}</strong>
+                    <span class="chat-time">${escapeHtml(time || '')}</span>
+                </div>
+                <div class="chat-text">${escapeHtml(message)}</div>
+            </div>
+        `;
+        messagesArea.appendChild(msgDiv);
+
+        // Прокручиваем вниз, чтобы видеть последнее сообщение
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+    }
+
+    /**
+     * Показывает сообщение об ошибке в чате.
+     */
+    function showError(text) {
+        const errDiv = document.createElement('div');
+        errDiv.className = 'alert alert-warning small my-1';
+        errDiv.textContent = text;
+        messagesArea.appendChild(errDiv);
+    }
+
+    /**
+     * Экранирует HTML-символы для защиты от XSS-атак.
+     * ВАЖНО: никогда не вставляйте пользовательский ввод без экранирования!
+     */
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.appendChild(document.createTextNode(text));
+        return div.innerHTML;
+    }
+
+    /**
+     * Отправляет сообщение через WebSocket.
+     */
+    function sendMessage() {
+        const message = messageInput.value.trim();
+        if (!message) return;
+
+        // Проверяем, что соединение открыто
+        if (chatSocket.readyState !== WebSocket.OPEN) {
+            showError('Соединение с чатом потеряно. Обновите страницу.');
+            return;
+        }
+
+        // Отправляем JSON-объект серверу
+        chatSocket.send(JSON.stringify({ 'message': message }));
+        // Очищаем поле ввода после отправки
+        messageInput.value = '';
+        messageInput.focus();
+    }
+
+    // --- Привязка событий ---
+
+    // Кнопка "Отправить"
+    if (submitBtn) {
+        submitBtn.addEventListener('click', sendMessage);
+    }
+
+    // Нажатие Enter в поле ввода отправляет сообщение
+    if (messageInput) {
+        messageInput.addEventListener('keyup', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+        // Фокус на поле ввода при загрузке страницы
+        messageInput.focus();
+    }
+
+    // Показываем статус подключения во время установки соединения
+    statusBanner.style.display = 'block';
+</script>
+{% endblock %}
