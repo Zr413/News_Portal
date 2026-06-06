@@ -140,3 +140,6 @@ dmypy.json
 # Cython debug symbols
 cython_debug/
 
+
+# Файловый кэш Django (генерируется автоматически, не нужен в репозитории)
+cache_files/
