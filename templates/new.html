@@ -1,46 +1,136 @@
-<!--  наследуемся от шаблона default.html, который мы создавали для flatpages -->
 {% extends 'flatpages/default.html' %}
 {% load i18n %}
 {% load tz %}
 {% load custom_filters %}
 {% load custom_tags %}
-<!-- Название у нас будет Product -->
-{% block title %}
-    News
-{% endblock title %}
 
-<!-- В контенте на странице мы выводим сам товар, идентификатор которого был передан в url -->
+{% block title %}{{ art_views.title }} — News Portal{% endblock %}
+
 {% block content %}
-    <article class="media content-section">
-        <div class="media-body">
-            <div class="article-metadata">
-                <small class="text-muted">{{ art_views.time|date:'d.m.Y H:i' }}</small>
-                <small class="text-muted">({% trans 'author' %}: {{ art_views.author.full_name }})</small><br>
-                <p>{% for cat in art_views.new_cat.all %}
-                    <small class="fw-bold">{% trans 'category' %}: <a
-                            href="{% url 'categori_list' cat.id %}">{{ cat.title }}</a></small>
-                {% endfor %}</p>
-                <h2 class="article-title">{{ art_views.title }}</h2>
-                <p class="article-content">{{ art_views.article|censor }}</p>
-                <hr>
-                {% if perms.news.change_news %}
-                    <form action={% url 'news_edit' art_views.pk %}>
-                        <div class="form-group">
-                            <button class="btn btn-secondary btn-sm mt-1 mb-1"
-                                    type="submit">{% translate 'Edit news' %}</button>
+<article class="news-detail">
+
+    <!-- Заголовок и метаданные -->
+    <div class="mb-3">
+        <h1 class="section-title">{{ art_views.title }}</h1>
+        <div class="article-metadata mb-2">
+            <small class="text-muted">
+                📅 {{ art_views.time|date:'d.m.Y H:i' }}
+                &nbsp;|&nbsp;
+                ✍️ {% trans 'author' %}: <strong>{{ art_views.author.full_name }}</strong>
+            </small>
+        </div>
+        <!-- Категории статьи -->
+        <div class="mb-2">
+            {% for cat in art_views.new_cat.all %}
+                <a href="{% url 'categori_list' cat.id %}"
+                   class="badge badge-secondary mr-1">
+                    {{ cat.title }}
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Тело статьи/новости -->
+    <div class="news-body card mb-3">
+        <div class="card-body">
+            <p class="article-content">{{ art_views.article|censor }}</p>
+        </div>
+    </div>
+
+    <!-- Блок оценки (лайк/дизлайк) -->
+    <div class="rating-block d-flex align-items-center mb-3">
+        <span class="mr-2 text-muted small">Оценка:</span>
+        {% if user.is_authenticated %}
+        <a href="{% url 'news_like' art_views.pk %}" class="rating-btn" title="Нравится">👍</a>
+        {% endif %}
+        <span class="rating-badge mx-2">{{ art_views.rating }}</span>
+        {% if user.is_authenticated %}
+        <a href="{% url 'news_dislike' art_views.pk %}" class="rating-btn" title="Не нравится">👎</a>
+        {% endif %}
+    </div>
+
+    <hr>
+
+    <!-- Кнопки управления: редактировать / удалить -->
+    <div class="d-flex gap-2 mb-4">
+        {% if perms.news.change_news and user.author == art_views.author %}
+        <a href="{% url 'news_edit' art_views.pk %}"
+           class="btn btn-secondary btn-sm mr-2">
+            ✏️ {% translate 'Edit news' %}
+        </a>
+        {% endif %}
+        {% if perms.news.delete_news and user.author == art_views.author %}
+        <a href="{% url 'news_delete' art_views.pk %}"
+           class="btn btn-danger btn-sm">
+            🗑 {% translate 'Delete news' %}
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- =============================================
+         БЛОК КОММЕНТАРИЕВ
+         ============================================= -->
+    <section class="comments-section">
+        <h3 class="section-title">
+            💬 Комментарии
+            <small class="text-muted" style="font-size:0.7em;">({{ comments.count }})</small>
+        </h3>
+
+        {% if comments %}
+            <div class="comments-list mb-4">
+                {% for comment in comments %}
+                <div class="comment-item card mb-2">
+                    <div class="card-body py-2 px-3">
+                        <!-- Мета-информация комментария -->
+                        <div class="comment-meta d-flex justify-content-between align-items-center mb-1">
+                            <div>
+                                <strong class="comment-author">👤 {{ comment.user.username }}</strong>
+                                <small class="text-muted ml-2">{{ comment.time|date:'d.m.Y H:i' }}</small>
+                            </div>
+                            <!-- Оценка комментария -->
+                            <div class="d-flex align-items-center">
+                                {% if user.is_authenticated %}
+                                <a href="{% url 'comment_like' comment.pk %}" class="rating-btn" title="Нравится">👍</a>
+                                {% endif %}
+                                <span class="rating-badge small mx-1">{{ comment.rating }}</span>
+                                {% if user.is_authenticated %}
+                                <a href="{% url 'comment_dislike' comment.pk %}" class="rating-btn" title="Не нравится">👎</a>
+                                {% endif %}
+                            </div>
                         </div>
-                    </form>
-                {% endif %}
-                <br>
-                {% if perms.news.delete_news %}
-                    <form action={% url 'news_delete' art_views.pk %}>
-                        <div class="form-group">
-                            <button class="btn btn-danger btn-sm mt-1 mb-1"
-                                    type="submit">{% translate 'Delete news' %}</button>
-                        </div>
-                    </form>
-                {% endif %}
+                        <!-- Текст комментария -->
+                        <p class="mb-0">{{ comment.text }}</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted">Комментариев пока нет. Будьте первым!</p>
+        {% endif %}
+
+        <!-- Форма добавления нового комментария (только для авторизованных) -->
+        {% if user.is_authenticated %}
+        <div class="add-comment-form card">
+            <div class="card-header">
+                <strong>✍️ Добавить комментарий</strong>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{% url 'add_comment' art_views.pk %}">
+                    {% csrf_token %}
+                    {{ comment_form.text }}
+                    <button type="submit" class="btn btn-primary btn-sm mt-2">
+                        Отправить
+                    </button>
+                </form>
             </div>
         </div>
-    </article>
+        {% else %}
+        <div class="alert alert-info">
+            <a href="{% url 'account_login' %}?next={{ request.path }}">Войдите</a>,
+            чтобы оставить комментарий.
+        </div>
+        {% endif %}
+    </section>
+
+</article>
 {% endblock content %}

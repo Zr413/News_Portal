@@ -1,81 +1,70 @@
-amqp==5.1.1
-APScheduler==3.9.1.post1
-asgiref==3.5.2
-astroid==2.12.13
-async-timeout==4.0.2
-attrs==22.2.0
-billiard==3.6.4.0
-celery==5.2.7
-certifi==2022.9.24
-cffi==1.15.1
-charset-normalizer==2.1.1
-click==8.1.3
-click-didyoumean==0.3.0
-click-plugins==1.1.1
-click-repl==0.2.0
-colorama==0.4.6
+# Основные зависимости проекта News_Portal
+# Установка: pip install -r requirements.txt
+
+# === Ядро Django ===
+Django==5.2.15
+asgiref==3.11.1
+
+# === Django Channels — WebSocket и чат в реальном времени ===
+channels==4.3.2
+# channels-redis==4.0.0  # Раскомментировать при использовании Redis для чата в продакшене
+
+# === База данных ===
+psycopg2-binary==2.9.5  # Адаптер PostgreSQL (в разработке используем SQLite)
+sqlparse==0.5.5
+
+# === Аутентификация ===
+django-allauth==65.18.0  # Расширенная аутентификация с поддержкой OAuth
+oauthlib==3.2.2
+requests-oauthlib==1.3.1
+PyJWT==2.6.0
+python3-openid==3.2.0
+
+# === REST API ===
+djangorestframework==3.17.1
+drf-yasg==1.21.15  # Swagger UI документация API
+uritemplate==4.2.0
+inflection==0.5.1
 coreapi==2.3.3
 coreschema==0.0.4
-cryptography==38.0.4
-defusedxml==0.7.1
-dill==0.3.6
-Django==4.1.3
-django-allauth==0.51.0
-django-apscheduler==0.6.2
-django-crispy-forms==1.14.0
-django-filter==22.1
-django-lifecycle==1.0.0
-django-modeltranslation==0.18.7
-djangorestframework==3.14.0
-dnspython==2.2.1
-drf-yasg==1.21.5
-eventlet==0.33.2
-exceptiongroup==1.1.0
-flake8==6.0.0
-greenlet==2.0.1
-idna==3.4
-inflection==0.5.1
-iniconfig==1.1.1
-isort==5.10.1
-itypes==1.2.0
-Jinja2==3.1.2
-kombu==5.2.4
-lazy-object-proxy==1.8.0
-Markdown==3.4.1
-MarkupSafe==2.1.2
-mccabe==0.7.0
-oauthlib==3.2.2
-packaging==22.0
-platformdirs==2.5.4
-pluggy==1.0.0
-prompt-toolkit==3.0.36
-psycopg2-binary==2.9.5
-pycodestyle==2.10.0
-pycparser==2.21
-pyflakes==3.0.1
-PyJWT==2.6.0
-pylint==2.15.6
-pytest==7.2.0
-python-dotenv==0.21.0
-python3-openid==3.2.0
-pytz==2022.6
-pytz-deprecation-shim==0.1.0.post0
-redis==4.4.0
+
+# === Фильтрация и формы ===
+django-filter==25.2
+django-crispy-forms==2.6  # Красивые формы Bootstrap
+
+# === Интернационализация ===
+django-modeltranslation==0.20.3  # Перевод полей моделей
+
+# === Celery — асинхронные задачи и рассылки ===
+celery==5.6.3
+kombu==5.6.2
+amqp==5.3.1
+billiard==4.2.4
+vine==5.1.0
+click==8.4.1
+click-didyoumean==0.3.1
+click-plugins==1.1.1.2
+click-repl==0.3.0
+prompt-toolkit==3.0.52
+
+# === Планировщик задач ===
+django-apscheduler==0.7.0
+apscheduler==3.11.2
+
+# === Redis (опционально, для Celery и кэша) ===
+redis==8.0.0
+
+# === Утилиты ===
+python-dotenv==1.2.2  # Загрузка переменных окружения из .env
+pytz==2026.2  # Работа с часовыми поясами
+tzdata==2026.2
+tzlocal==5.3.1
+typing-extensions==4.15.0
+wcwidth==0.8.0
+certifi==2022.9.24
+charset-normalizer==2.1.1
 requests==2.28.1
-requests-oauthlib==1.3.1
-ruamel.yaml==0.17.21
-ruamel.yaml.clib==0.2.7
-signals==0.0.2
-six==1.16.0
-sqlparse==0.4.3
-tomli==2.0.1
-tomlkit==0.11.6
-typing_extensions==4.4.0
-tzdata==2022.6
-tzlocal==4.2
-uritemplate==4.1.1
 urllib3==1.26.13
-urlman==2.0.1
-vine==5.0.0
-wcwidth==0.2.5
-wrapt==1.14.1
+six==1.16.0
+defusedxml==0.7.1
+Markdown==3.4.1

@@ -15,12 +15,15 @@ class Author(models.Model):
 
     # Обновление рейтинга автора на основании лайков и дизлайков
     def update_rating(self):
-        news_rat = News.objects.aggregate(rat_a=Sum('rating'))
-        n_rat = news_rat.get('rat_a')
+        # Суммируем рейтинги только тех новостей, которые написал этот автор
+        news_rat = News.objects.filter(author=self).aggregate(rat_a=Sum('rating'))
+        n_rat = news_rat.get('rat_a') or 0  # если нет новостей — 0
 
-        comment_rat = Comment.objects.aggregate(rat_c=Sum('rating'))
-        c_rat = comment_rat.get('rat_c')
+        # Суммируем рейтинги комментариев только этого автора
+        comment_rat = Comment.objects.filter(user=self.user).aggregate(rat_c=Sum('rating'))
+        c_rat = comment_rat.get('rat_c') or 0  # если нет комментариев — 0
 
+        # Рейтинг автора = рейтинг новостей × 3 + рейтинг комментариев
         self.rating = n_rat * 3 + c_rat
         self.save()
 

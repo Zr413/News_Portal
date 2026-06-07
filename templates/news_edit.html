@@ -1,16 +1,49 @@
 {% extends 'flatpages/default.html' %}
 {% load i18n %}
+{% load custom_tags %}
+
+{% block title %}{% trans 'Edit article' %} — News Portal{% endblock %}
+
 {% block content %}
-    <div class="content-section">
-        <form method="POST">
-            {% csrf_token %}
-            <fieldset class="form-group">
-                <legend class="border-bottom mb-4">{% trans 'Edit article' %}</legend>
-                {{ form.as_p }}
-            </fieldset>
-            <div class="form-group">
-                <button class="btn btn-secondary btn-sm mt-1 mb-1" type="submit">{% trans 'Save' %}</button>
-            </div>
-        </form>
+<div class="edit-container">
+    <h2 class="section-title">✏️ {% trans 'Edit article' %}</h2>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="POST">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label><strong>{{ form.title.label }}</strong></label>
+                    {{ form.title }}
+                    {% if form.title.errors %}
+                    <div class="invalid-feedback d-block">{{ form.title.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label><strong>{{ form.article.label }}</strong></label>
+                    {{ form.article }}
+                    {% if form.article.errors %}
+                    <div class="invalid-feedback d-block">{{ form.article.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label><strong>{{ form.new_cat.label }}</strong></label>
+                    {{ form.new_cat }}
+                </div>
+
+                <div class="d-flex">
+                    <button type="submit" class="btn btn-primary mr-2">💾 {% trans 'Save' %}</button>
+                    <a href="{% url 'news_list' %}" class="btn btn-secondary">Отмена</a>
+                </div>
+            </form>
+        </div>
     </div>
+</div>
 {% endblock content %}

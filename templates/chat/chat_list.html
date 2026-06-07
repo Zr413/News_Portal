@@ -1,0 +1,55 @@
+{% extends 'flatpages/default.html' %}
+{% load i18n %}
+
+{% block title %}Чат — Новостной портал{% endblock %}
+
+{% block content %}
+<div class="chat-list-container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="section-title">
+            <span class="title-icon">💬</span> Комнаты чата
+        </h2>
+        <a href="{% url 'general_chat' %}" class="btn btn-primary">
+            Войти в общий чат
+        </a>
+    </div>
+
+    <p class="text-muted mb-4">
+        Общайтесь с другими читателями в режиме реального времени.
+        Выберите комнату или войдите в общий чат.
+    </p>
+
+    {% if rooms %}
+        <div class="row">
+            {% for room in rooms %}
+            <div class="col-md-6 mb-3">
+                <div class="card news-card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <span class="room-icon">🔵</span>
+                            {{ room.name|title }}
+                        </h5>
+                        {% if room.description %}
+                            <p class="card-text text-muted small">{{ room.description }}</p>
+                        {% endif %}
+                        <p class="card-text">
+                            <small class="text-muted">Создана: {{ room.created_at|date:'d.m.Y' }}</small>
+                        </p>
+                    </div>
+                    <div class="card-footer bg-transparent">
+                        <a href="{% url 'chat_room' room.name %}" class="btn btn-outline-primary btn-sm">
+                            Войти в комнату →
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <strong>Комнаты чата пока не созданы.</strong>
+            Войдите в <a href="{% url 'general_chat' %}">общий чат</a>, чтобы начать общение.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
